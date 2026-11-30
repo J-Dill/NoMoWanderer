@@ -90,9 +90,9 @@ public class NoSolicitingSignBlockEntityRenderer implements BlockEntityRenderer<
         poseStack.pushPose();
         if (renderState.isHanging) {
             poseStack.translate(0.5F, 0.5F, 0.5F);
-            poseStack.rotateDegrees(Axis.YP, -renderState.rotationDegrees);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-renderState.rotationDegrees));
             this.submitHangingSideOverlay(poseStack, renderState.lightCoords, nodeCollector);
-            poseStack.rotateDegrees(Axis.YP, 180.0F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
             this.submitHangingSideOverlay(poseStack, renderState.lightCoords, nodeCollector);
         } else {
             this.applySignTransform(poseStack, renderState.isStanding, renderState.rotationDegrees);
@@ -119,7 +119,8 @@ public class NoSolicitingSignBlockEntityRenderer implements BlockEntityRenderer<
                 RenderTypes.entityCutout(SIGN_EMERALD_TEXTURE),
                 lightCoords,
                 OverlayTexture.NO_OVERLAY,
-                0
+                0,
+                null
         );
         poseStack.popPose();
     }

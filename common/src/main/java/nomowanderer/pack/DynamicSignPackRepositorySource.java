@@ -2,7 +2,6 @@ package nomowanderer.pack;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
@@ -12,7 +11,6 @@ import net.minecraft.server.packs.repository.RepositorySource;
 
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 
 /**
  * {@link RepositorySource} providing {@link DynamicSignPackResources} as an always-enabled
@@ -41,13 +39,13 @@ public class DynamicSignPackRepositorySource implements RepositorySource {
 
         Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
             @Override
-            public PackMetadataResources openMetadata(PackLocationInfo location) {
+            public PackResources openPrimary(PackLocationInfo location) {
                 return new DynamicSignPackResources(location, packType);
             }
 
             @Override
-            public Stream<PackResources> openResources(PackLocationInfo location, Pack.Metadata metadata) {
-                return Stream.of(new DynamicSignPackResources(location, packType));
+            public PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) {
+                return new DynamicSignPackResources(location, packType);
             }
         };
 
