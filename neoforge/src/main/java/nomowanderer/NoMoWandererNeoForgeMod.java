@@ -8,7 +8,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.state.properties.WoodType;
 import net.neoforged.api.distmarker.Dist;
@@ -23,16 +25,20 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import nomowanderer.blocks.NoSolicitingCeilingHangingSign;
 import nomowanderer.blocks.NoSolicitingSignStand;
 import nomowanderer.blocks.NoSolicitingSignWall;
+import nomowanderer.blocks.NoSolicitingWallHangingSign;
 import nomowanderer.client.ClientSetup;
 import nomowanderer.commands.NoMoWandererBaseCommand;
 import nomowanderer.compat.ExternalMods;
 import nomowanderer.config.ConfigManagerHolder;
 import nomowanderer.config.NeoForgeConfigManager;
 import nomowanderer.items.AntiSolicitorTalismanItem;
+import nomowanderer.items.NoSolicitingHangingSignItem;
 import nomowanderer.items.NoSolicitingSignItem;
 import nomowanderer.pack.DynamicSignPackRepositorySource;
+import nomowanderer.signs.NoSolicitingHangingSignVariant;
 import nomowanderer.signs.NoSolicitingSignRegistry;
 import nomowanderer.signs.NoSolicitingSignVariant;
 import nomowanderer.world.EntitySpawnHandler;
@@ -76,28 +82,47 @@ public class NoMoWandererNeoForgeMod {
             for (Map.Entry<ResourceKey<Block>, Block> entry : snapshot) {
                 Identifier sourceId = entry.getKey().identifier();
                 Block block = entry.getValue();
-                if (!NoSolicitingSignRegistry.isEligibleSourceSign(sourceId, block)) {
-                    continue;
+                if (NoSolicitingSignRegistry.isEligibleSourceSign(sourceId, block)) {
+                    StandingSignBlock sourceSign = (StandingSignBlock) block;
+                    WoodType woodType = sourceSign.type();
+                    NoSolicitingSignRegistry.SignIds ids = NoSolicitingSignRegistry.idsFor(woodType, sourceId);
+
+                    NoSolicitingSignStand stand = NoSolicitingSignRegistry.createStandingBlock(woodType, ids.standingId(), sourceSign);
+                    NoSolicitingSignWall wall = NoSolicitingSignRegistry.createWallBlock(woodType, ids.wallId(), stand, sourceSign);
+
+                    event.register(Registries.BLOCK, ids.standingId(), () -> stand);
+                    event.register(Registries.BLOCK, ids.wallId(), () -> wall);
+
+                    NoSolicitingSignRegistry.registerVariant(
+                            woodType,
+                            ids,
+                            sourceId,
+                            sourceSign,
+                            () -> stand,
+                            () -> wall,
+                            () -> (NoSolicitingSignItem) BuiltInRegistries.ITEM.getValue(ids.itemId())
+                    );
+                } else if (NoSolicitingSignRegistry.isEligibleSourceHangingSign(sourceId, block)) {
+                    CeilingHangingSignBlock sourceHanging = (CeilingHangingSignBlock) block;
+                    WoodType woodType = sourceHanging.type();
+                    NoSolicitingSignRegistry.SignIds ids = NoSolicitingSignRegistry.hangingIdsFor(woodType, sourceId);
+
+                    NoSolicitingCeilingHangingSign ceiling = NoSolicitingSignRegistry.createCeilingHangingBlock(woodType, ids.standingId(), sourceHanging);
+                    NoSolicitingWallHangingSign wall = NoSolicitingSignRegistry.createWallHangingBlock(woodType, ids.wallId(), ceiling, sourceHanging);
+
+                    event.register(Registries.BLOCK, ids.standingId(), () -> ceiling);
+                    event.register(Registries.BLOCK, ids.wallId(), () -> wall);
+
+                    NoSolicitingSignRegistry.registerHangingVariant(
+                            woodType,
+                            ids,
+                            sourceId,
+                            sourceHanging,
+                            () -> ceiling,
+                            () -> wall,
+                            () -> (NoSolicitingHangingSignItem) BuiltInRegistries.ITEM.getValue(ids.itemId())
+                    );
                 }
-                StandingSignBlock sourceSign = (StandingSignBlock) block;
-                WoodType woodType = sourceSign.type();
-                NoSolicitingSignRegistry.SignIds ids = NoSolicitingSignRegistry.idsFor(woodType, sourceId);
-
-                NoSolicitingSignStand stand = NoSolicitingSignRegistry.createStandingBlock(woodType, ids.standingId(), sourceSign);
-                NoSolicitingSignWall wall = NoSolicitingSignRegistry.createWallBlock(woodType, ids.wallId(), stand, sourceSign);
-
-                event.register(Registries.BLOCK, ids.standingId(), () -> stand);
-                event.register(Registries.BLOCK, ids.wallId(), () -> wall);
-
-                NoSolicitingSignRegistry.registerVariant(
-                        woodType,
-                        ids,
-                        sourceId,
-                        sourceSign,
-                        () -> stand,
-                        () -> wall,
-                        () -> (NoSolicitingSignItem) BuiltInRegistries.ITEM.getValue(ids.itemId())
-                );
             }
         } else if (event.getRegistryKey().equals(Registries.ITEM)) {
             for (NoSolicitingSignVariant variant : NoSolicitingSignRegistry.getAll()) {
@@ -111,6 +136,14 @@ public class NoMoWandererNeoForgeMod {
                                 variant.wallBlock().get()
                         ));
             }
+            for (NoSolicitingHangingSignVariant variant : NoSolicitingSignRegistry.getAllHanging()) {
+                event.register(Registries.ITEM, variant.itemId(), () ->
+                        NoSolicitingSignRegistry.createHangingSignItem(
+                                variant.itemId(),
+                                variant.ceilingBlock().get(),
+                                variant.wallBlock().get()
+                        ));
+            }
         }
     }
 
@@ -121,6 +154,10 @@ public class NoMoWandererNeoForgeMod {
                 continue;
             }
             extraSignBlocks.add(variant.standingBlock().get());
+            extraSignBlocks.add(variant.wallBlock().get());
+        }
+        for (NoSolicitingHangingSignVariant variant : NoSolicitingSignRegistry.getAllHanging()) {
+            extraSignBlocks.add(variant.ceilingBlock().get());
             extraSignBlocks.add(variant.wallBlock().get());
         }
         if (!extraSignBlocks.isEmpty()) {
@@ -160,8 +197,8 @@ public class NoMoWandererNeoForgeMod {
 
     public void registerTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            for (NoSolicitingSignVariant variant : NoSolicitingSignRegistry.getAll()) {
-                event.accept(variant.item().get());
+            for (Item signItem : NoSolicitingSignRegistry.getCreativeTabItems()) {
+                event.accept(signItem);
             }
             event.accept(CommonRegistry.TRADER_RUG_ITEM.get());
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
