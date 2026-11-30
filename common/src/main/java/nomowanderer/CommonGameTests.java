@@ -6,6 +6,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.equine.TraderLlama;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.WoodType;
 import nomowanderer.items.AntiSolicitorTalismanItem;
+import nomowanderer.signs.NoSolicitingHangingSignVariant;
 import nomowanderer.signs.NoSolicitingSignRegistry;
 import nomowanderer.signs.NoSolicitingSignVariant;
 import nomowanderer.tileentity.NoSolicitingSignBlockEntity;
@@ -82,6 +84,40 @@ public class CommonGameTests {
             List<ItemStack> wallDrops = Block.getDrops(variant.wallBlock().get().defaultBlockState(), level, testPos, null);
             helper.assertTrue(wallDrops.size() == 1 && wallDrops.getFirst().is(variant.item().get()),
                     "Wall sign loot table did not drop expected item for: " + variant.wallId());
+
+            // Verify hanging sign variant for every WoodType
+            NoSolicitingHangingSignVariant hanging = NoSolicitingSignRegistry.getHanging(woodType)
+                    .orElseThrow(() -> new GameTestAssertException(net.minecraft.network.chat.Component.literal(
+                            "Missing NoSolicitingHangingSignVariant for woodType: " + woodType.name()), 0));
+
+            helper.assertTrue(BuiltInRegistries.BLOCK.containsKey(hanging.ceilingId()),
+                    "Ceiling hanging sign block not registered: " + hanging.ceilingId());
+            helper.assertTrue(BuiltInRegistries.BLOCK.containsKey(hanging.wallId()),
+                    "Wall hanging sign block not registered: " + hanging.wallId());
+            helper.assertTrue(BuiltInRegistries.ITEM.containsKey(hanging.itemId()),
+                    "Hanging sign item not registered: " + hanging.itemId());
+            helper.assertTrue(beType.isValid(hanging.ceilingBlock().get().defaultBlockState()),
+                    "Ceiling hanging sign not valid for NO_SOLICITING_SIGN_BE: " + hanging.ceilingId());
+            helper.assertTrue(beType.isValid(hanging.wallBlock().get().defaultBlockState()),
+                    "Wall hanging sign not valid for NO_SOLICITING_SIGN_BE: " + hanging.wallId());
+            helper.assertTrue(hanging.ceilingBlock().get().defaultBlockState().is(BlockTags.CEILING_HANGING_SIGNS),
+                    "Ceiling hanging sign missing CEILING_HANGING_SIGNS tag: " + hanging.ceilingId());
+            helper.assertTrue(hanging.wallBlock().get().defaultBlockState().is(BlockTags.WALL_HANGING_SIGNS),
+                    "Wall hanging sign missing WALL_HANGING_SIGNS tag: " + hanging.wallId());
+
+            if (hanging.resolveSourceSignItemId().isPresent()) {
+                var hangingRecipeKey = ResourceKey.create(Registries.RECIPE, hanging.itemId());
+                helper.assertTrue(recipes.byKey(hangingRecipeKey).isPresent(),
+                        "Dynamic hanging sign recipe missing: " + hanging.itemId());
+            }
+
+            List<ItemStack> ceilingDrops = Block.getDrops(hanging.ceilingBlock().get().defaultBlockState(), level, testPos, null);
+            helper.assertTrue(ceilingDrops.size() == 1 && ceilingDrops.getFirst().is(hanging.item().get()),
+                    "Ceiling hanging sign loot table did not drop expected item for: " + hanging.ceilingId());
+
+            List<ItemStack> wallHangingDrops = Block.getDrops(hanging.wallBlock().get().defaultBlockState(), level, testPos, null);
+            helper.assertTrue(wallHangingDrops.size() == 1 && wallHangingDrops.getFirst().is(hanging.item().get()),
+                    "Wall hanging sign loot table did not drop expected item for: " + hanging.wallId());
         });
         helper.succeed();
     }
@@ -89,6 +125,8 @@ public class CommonGameTests {
     public static void nonOakSignBlocksTrader(GameTestHelper helper) {
         NoSolicitingSignVariant spruce = NoSolicitingSignRegistry.get(WoodType.SPRUCE).orElseThrow();
         NoSolicitingSignVariant bamboo = NoSolicitingSignRegistry.get(WoodType.BAMBOO).orElseThrow();
+        NoSolicitingHangingSignVariant cherryHanging = NoSolicitingSignRegistry.getHanging(WoodType.CHERRY).orElseThrow();
+        NoSolicitingHangingSignVariant crimsonHanging = NoSolicitingSignRegistry.getHanging(WoodType.CRIMSON).orElseThrow();
 
         // 1. Place standing spruce sign and verify BE + spawn cancellation
         helper.setBlock(SIGN_RELATIVE_IN, spruce.standingBlock().get());
@@ -101,6 +139,20 @@ public class CommonGameTests {
         helper.setBlock(SIGN_RELATIVE_IN, bamboo.wallBlock().get());
         BlockEntity wallBe = helper.getBlockEntity(SIGN_RELATIVE_IN, NoSolicitingSignBlockEntity.class);
         helper.assertTrue(wallBe != null, "Expected NoSolicitingSignBlockEntity for wall bamboo sign");
+        trySpawnTrader(helper, SIGN_RELATIVE_IN);
+        helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
+
+        // 3. Replace with ceiling cherry hanging sign and verify BE + spawn cancellation
+        helper.setBlock(SIGN_RELATIVE_IN, cherryHanging.ceilingBlock().get());
+        BlockEntity ceilingBe = helper.getBlockEntity(SIGN_RELATIVE_IN, NoSolicitingSignBlockEntity.class);
+        helper.assertTrue(ceilingBe != null, "Expected NoSolicitingSignBlockEntity for ceiling cherry hanging sign");
+        trySpawnTrader(helper, SIGN_RELATIVE_IN);
+        helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
+
+        // 4. Replace with wall crimson hanging sign and verify BE + spawn cancellation
+        helper.setBlock(SIGN_RELATIVE_IN, crimsonHanging.wallBlock().get());
+        BlockEntity wallHangingBe = helper.getBlockEntity(SIGN_RELATIVE_IN, NoSolicitingSignBlockEntity.class);
+        helper.assertTrue(wallHangingBe != null, "Expected NoSolicitingSignBlockEntity for wall crimson hanging sign");
         trySpawnTrader(helper, SIGN_RELATIVE_IN);
         helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
 

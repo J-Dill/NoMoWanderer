@@ -18,7 +18,10 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Unit;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
+import net.minecraft.world.level.block.HangingSignBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
@@ -61,12 +64,17 @@ public class NoSolicitingSignBlockEntityRenderer implements BlockEntityRenderer<
 
         // Read the actual block state here from the BlockEntity
         BlockState blockState = blockEntity.getBlockState();
+        state.isHanging = blockState.getBlock() instanceof HangingSignBlock;
         state.isStanding = blockState.getBlock() instanceof StandingSignBlock;
 
-        if (state.isStanding && blockState.hasProperty(StandingSignBlock.ROTATION)) {
+        if (blockState.hasProperty(StandingSignBlock.ROTATION)) {
             state.rotationDegrees = RotationSegment.convertToDegrees(blockState.getValue(StandingSignBlock.ROTATION));
+        } else if (blockState.hasProperty(CeilingHangingSignBlock.ROTATION)) {
+            state.rotationDegrees = RotationSegment.convertToDegrees(blockState.getValue(CeilingHangingSignBlock.ROTATION));
         } else if (blockState.hasProperty(WallSignBlock.FACING)) {
             state.rotationDegrees = blockState.getValue(WallSignBlock.FACING).toYRot();
+        } else if (blockState.hasProperty(WallHangingSignBlock.FACING)) {
+            state.rotationDegrees = blockState.getValue(WallHangingSignBlock.FACING).toYRot();
         } else {
             state.rotationDegrees = 0.0F;
         }
@@ -80,8 +88,39 @@ public class NoSolicitingSignBlockEntityRenderer implements BlockEntityRenderer<
             CameraRenderState cameraRenderState
     ) {
         poseStack.pushPose();
-        this.applySignTransform(poseStack, renderState.isStanding, renderState.rotationDegrees);
-        this.submitOverlay(poseStack, renderState.lightCoords, nodeCollector);
+        if (renderState.isHanging) {
+            poseStack.translate(0.5F, 0.5F, 0.5F);
+            poseStack.rotateDegrees(Axis.YP, -renderState.rotationDegrees);
+            this.submitHangingSideOverlay(poseStack, renderState.lightCoords, nodeCollector);
+            poseStack.rotateDegrees(Axis.YP, 180.0F);
+            this.submitHangingSideOverlay(poseStack, renderState.lightCoords, nodeCollector);
+        } else {
+            this.applySignTransform(poseStack, renderState.isStanding, renderState.rotationDegrees);
+            this.submitOverlay(poseStack, renderState.lightCoords, nodeCollector);
+        }
+        poseStack.popPose();
+    }
+
+    protected void submitHangingSideOverlay(
+            PoseStack poseStack,
+            int lightCoords,
+            SubmitNodeCollector nodeCollector
+    ) {
+        // Hanging sign board spans X [1..15], Y [0..10] (center Y = 5/16 -> -3/16 from block center), Z [7..9] (front face = +1/16)
+        poseStack.pushPose();
+        poseStack.translate(0.0F, -0.1875F, 0.0635F);
+        poseStack.scale(0.6F, -0.6F, -1.0F);
+        poseStack.translate(0.0F, 0.5F, 0.0625F);
+
+        nodeCollector.submitModel(
+                this.overlayModel,
+                Unit.INSTANCE,
+                poseStack,
+                RenderTypes.entityCutout(SIGN_EMERALD_TEXTURE),
+                lightCoords,
+                OverlayTexture.NO_OVERLAY,
+                0
+        );
         poseStack.popPose();
     }
 
