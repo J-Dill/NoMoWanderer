@@ -32,14 +32,13 @@ loom {
             ideConfigGenerated(true)
             runDir("run")
         }
-    }
-}
-
-fabricApi {
-    configureTests {
-        createSourceSet = false
-        enableGameTests = true
-        enableClientGameTests = false
+        gameTest {
+            inherit server
+            displayName = "Fabric GameTest Server"
+            systemProperties.put("fabric-api.gametest", "")
+            runDirectory = project.file("build/run/gameTest")
+            generateRunConfig = true
+        }
     }
 }
 

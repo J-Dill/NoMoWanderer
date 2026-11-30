@@ -80,3 +80,9 @@ tasks.register('copyTestWorld') {
     group = 'build'
     description = 'Copy the test world template to all platform run directories'
 }
+
+tasks.register('gameTests') {
+    dependsOn ':fabric:runGameTest', ':neoforge:runGameTestServer'
+    group = 'verification'
+    description = 'Run headless game tests for both Fabric and NeoForge'
+}
