@@ -35,6 +35,14 @@ loom {
     }
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet = false
+        enableGameTests = true
+        enableClientGameTests = false
+    }
+}
+
 processResources {
     from project(":common").sourceSets.main.resources
 }
