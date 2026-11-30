@@ -5,13 +5,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.WoodType;
-import net.minecraft.world.level.material.MapColor;
 import nomowanderer.NoMoWandererConstants;
 import nomowanderer.tileentity.NoSolicitingSignBlockEntity;
 
@@ -22,7 +22,11 @@ public class NoSolicitingSignStand extends StandingSignBlock implements EntityBl
     public static final ResourceKey<Block> KEY = ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, ID));
 
     public NoSolicitingSignStand() {
-        super(WoodType.OAK, Properties.of().setId(KEY).mapColor(MapColor.WOOD).noCollision().sound(SoundType.WOOD).strength(1.0F));
+        this(WoodType.OAK, BlockBehaviour.Properties.ofLegacyCopy(Blocks.OAK_SIGN).setId(KEY));
+    }
+
+    public NoSolicitingSignStand(WoodType woodType, BlockBehaviour.Properties properties) {
+        super(woodType, properties);
     }
 
     @Override

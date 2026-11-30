@@ -1,0 +1,11 @@
+{
+  "environment": "nomowanderer:sign",
+  "structure": "nomowanderer:trader_platform_talisman",
+  "max_ticks": 20,
+  "setup_ticks": 5,
+  "required_successes": 1,
+  "sky_access": false,
+  "padding": 16,
+  "type": "minecraft:function",
+  "function": "nomowanderer:sign_multi_wood_registered"
+}
