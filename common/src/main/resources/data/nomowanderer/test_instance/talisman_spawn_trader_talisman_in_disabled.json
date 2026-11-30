@@ -5,6 +5,7 @@
   "setup_ticks": 10,
   "required_successes": 1,
   "sky_access": false,
+  "padding": 16,
   "type": "minecraft:function",
   "function": "nomowanderer:talisman_spawn_trader_talisman_in_disabled"
 }

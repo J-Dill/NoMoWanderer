@@ -22,7 +22,7 @@ public class NeoForgeGameTests extends CommonGameTests {
 
     public static void spawnTraderCurioInBarely(GameTestHelper helper) {
         Player player = spawnPlayerWithTalismanCurio(helper, true);
-        trySpawnTraderBarelyIn(helper, getFlipRelativePos(helper, player));
+        trySpawnTraderBarelyIn(helper, getRelativePos(helper, player));
         helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
         helper.succeed();
     }
@@ -47,7 +47,7 @@ public class NeoForgeGameTests extends CommonGameTests {
 
     public static void spawnTraderCurioOutBarely(GameTestHelper helper) {
         Player player = spawnPlayerWithTalismanCurio(helper, true);
-        BlockPos barelyOut = trySpawnTraderBarelyOut(helper, getFlipRelativePos(helper, player));
+        BlockPos barelyOut = trySpawnTraderBarelyOut(helper, getRelativePos(helper, player));
         helper.succeedWhenEntityPresent(EntityTypes.WANDERING_TRADER, barelyOut);
     }
 
@@ -61,7 +61,10 @@ public class NeoForgeGameTests extends CommonGameTests {
         // Add the talisman curio to the fake player's inventory
         AntiSolicitorTalismanItem item = (AntiSolicitorTalismanItem) CommonRegistry.NO_SOLICITING_TALISMAN.get();
         Optional<ICuriosItemHandler> inventory = CuriosApi.getCuriosInventory(fakePlayer);
-        inventory.ifPresent((inv) -> inv.setEquippedCurio("necklace", 0, item.getDefaultInstance(enabled)));
+        inventory.ifPresent((inv) -> {
+            inv.loadDatapacks();
+            inv.setEquippedCurio("necklace", 0, item.getDefaultInstance(enabled));
+        });
 
         return fakePlayer;
     }

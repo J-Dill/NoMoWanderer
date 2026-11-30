@@ -39,7 +39,7 @@ public class CommonGameTests {
 
     public static void spawnTraderTalismanInBarely(GameTestHelper helper) {
         Player player = spawnPlayerWithTalisman(helper, true);
-        trySpawnTraderBarelyIn(helper, getFlipRelativePos(helper, player));
+        trySpawnTraderBarelyIn(helper, getRelativePos(helper, player));
         helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
         helper.succeed();
     }
@@ -64,7 +64,7 @@ public class CommonGameTests {
 
     public static void spawnTraderTalismanOutBarely(GameTestHelper helper) {
         Player player = spawnPlayerWithTalisman(helper, true);
-        BlockPos barelyOut = trySpawnTraderBarelyOut(helper, getFlipRelativePos(helper, player));
+        BlockPos barelyOut = trySpawnTraderBarelyOut(helper, getRelativePos(helper, player));
         helper.succeedWhenEntityPresent(EntityTypes.WANDERING_TRADER, barelyOut);
     }
 
@@ -126,7 +126,6 @@ public class CommonGameTests {
     /*
     ====================== Test Helpers ======================
      */
-
     public static BlockPos trySpawnTraderBarelyInMultiple(GameTestHelper helper, BlockPos blockPos, int num) {
         BlockPos pos = null;
         for (int i = 0; i <= num; i++) {
@@ -178,13 +177,13 @@ public class CommonGameTests {
         BlockPos absolutePos = helper.absolutePos(pos);
         ChunkPos chunkPos = helper.getLevel().getChunk(absolutePos).getPos();
         int offset = in ? 15 : 20;
-        BlockPos relativePos = helper.relativePos(new BlockPos(chunkPos.getMaxBlockX(), absolutePos.getY(), chunkPos.getMinBlockZ()).offset(offset, 0, -offset));
-        return flipRelativePos(relativePos);
-    }
-
-    @NotNull
-    public static BlockPos flipRelativePos(BlockPos relativePos) {
-        return new BlockPos(-relativePos.getX(), relativePos.getY(), -relativePos.getZ());
+        return helper.relativePos(
+                new BlockPos(
+                        chunkPos.getMaxBlockX(),
+                        absolutePos.getY(),
+                        chunkPos.getMinBlockZ()
+                ).offset(offset, 0, -offset)
+        );
     }
 
     public static Player spawnPlayerWithTalisman(GameTestHelper helper, boolean enabled) {
@@ -204,8 +203,8 @@ public class CommonGameTests {
         traderllama.removeFreeWill();
     }
 
-    public static @NotNull BlockPos getFlipRelativePos(GameTestHelper helper, Player player) {
-        return flipRelativePos(helper.relativePos(player.blockPosition()));
+    public static @NotNull BlockPos getRelativePos(GameTestHelper helper, Player player) {
+        return helper.relativePos(player.blockPosition());
     }
 
 }
