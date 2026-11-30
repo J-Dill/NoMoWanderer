@@ -1,9 +1,14 @@
 package nomowanderer;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.WoodType;
 import nomowanderer.blocks.NoSolicitingSignStand;
 import nomowanderer.blocks.NoSolicitingSignWall;
 import nomowanderer.blocks.TraderRugBlock;
@@ -13,6 +18,7 @@ import nomowanderer.items.TraderRugItem;
 import nomowanderer.registry.RegistryObject;
 import nomowanderer.registry.RegistryProvider;
 import nomowanderer.registry.Services;
+import nomowanderer.signs.NoSolicitingSignRegistry;
 import nomowanderer.tileentity.NoSolicitingSignBlockEntity;
 import nomowanderer.tileentity.TraderRugBlockEntity;
 
@@ -29,7 +35,14 @@ public class CommonRegistry {
     // Blocks
     //===============
     public static final RegistryObject<Block> NO_SOLICITING_SIGN_STAND = BLOCKS.register(NoSolicitingSignStand.ID, NoSolicitingSignStand::new);
-    public static final RegistryObject<Block> NO_SOLICITING_SIGN_WALL = BLOCKS.register(NoSolicitingSignWall.ID, NoSolicitingSignWall::new);
+    public static final RegistryObject<Block> NO_SOLICITING_SIGN_WALL = BLOCKS.register(NoSolicitingSignWall.ID,
+            () -> new NoSolicitingSignWall(
+                    WoodType.OAK,
+                    BlockBehaviour.Properties.ofLegacyCopy(Blocks.OAK_SIGN)
+                            .setId(NoSolicitingSignWall.KEY)
+                            .overrideLootTable(NO_SOLICITING_SIGN_STAND.get().getLootTable())
+                            .overrideDescription(NO_SOLICITING_SIGN_STAND.get().getDescriptionId())
+            ));
     public static final RegistryObject<Block> TRADER_RUG_BLOCK = BLOCKS.register(TraderRugBlock.ID, TraderRugBlock::new);
 
     //===============
@@ -52,6 +65,17 @@ public class CommonRegistry {
         TRADER_RUG_BE = BLOCK_ENTITIES.register(TraderRugBlockEntity.ID,
                 () -> Services.REGISTRY_UTIL.registerBlockEntityType(TraderRugBlockEntity::new,
                         TRADER_RUG_BLOCK.get()));
+
+        Identifier oakSourceId = Identifier.withDefaultNamespace("oak_sign");
+        NoSolicitingSignRegistry.registerVariant(
+                WoodType.OAK,
+                NoSolicitingSignRegistry.idsFor(WoodType.OAK, oakSourceId),
+                oakSourceId,
+                (StandingSignBlock) Blocks.OAK_SIGN,
+                () -> (NoSolicitingSignStand) NO_SOLICITING_SIGN_STAND.get(),
+                () -> (NoSolicitingSignWall) NO_SOLICITING_SIGN_WALL.get(),
+                () -> (NoSolicitingSignItem) NO_SOLICITING_SIGN_ITEM.get()
+        );
     }
 
     public static void init() {}

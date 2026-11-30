@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "nomowanderer.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BuiltInPackSourceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -12,12 +12,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.block.Block;
 import nomowanderer.CommonRegistry;
 import nomowanderer.Config;
 import nomowanderer.NoMoWandererConstants;
 import nomowanderer.util.HoverTextUtil;
 
-import java.util.List;
 import java.util.function.Consumer;
 
 public class NoSolicitingSignItem extends StandingAndWallBlockItem {
@@ -26,8 +26,11 @@ public class NoSolicitingSignItem extends StandingAndWallBlockItem {
     public static final ResourceKey<Item> KEY = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, ID));
 
     public NoSolicitingSignItem() {
-        super(CommonRegistry.NO_SOLICITING_SIGN_STAND.get(), CommonRegistry.NO_SOLICITING_SIGN_WALL.get(),
-                Direction.DOWN, new Properties().setId(KEY).stacksTo(16));
+        this(CommonRegistry.NO_SOLICITING_SIGN_STAND.get(), CommonRegistry.NO_SOLICITING_SIGN_WALL.get(), KEY);
+    }
+
+    public NoSolicitingSignItem(Block standingBlock, Block wallBlock, ResourceKey<Item> key) {
+        super(standingBlock, wallBlock, Direction.DOWN, new Properties().setId(key).stacksTo(16));
     }
 
     @Override
