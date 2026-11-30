@@ -5,6 +5,7 @@
   "setup_ticks": 10,
   "required_successes": 1,
   "sky_access": false,
+  "padding": 16,
   "type": "minecraft:function",
   "function": "nomowanderer:spawncap_spawn_trader_cap_trader_and_llamas_no_limit"
 }
