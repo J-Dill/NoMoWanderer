@@ -1,27 +1,47 @@
 package nomowanderer;
 
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.state.properties.WoodType;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import nomowanderer.blocks.NoSolicitingSignStand;
+import nomowanderer.blocks.NoSolicitingSignWall;
 import nomowanderer.client.ClientSetup;
 import nomowanderer.commands.NoMoWandererBaseCommand;
 import nomowanderer.compat.ExternalMods;
 import nomowanderer.config.ConfigManagerHolder;
 import nomowanderer.config.NeoForgeConfigManager;
 import nomowanderer.items.AntiSolicitorTalismanItem;
+import nomowanderer.items.NoSolicitingSignItem;
+import nomowanderer.pack.DynamicSignPackRepositorySource;
+import nomowanderer.signs.NoSolicitingSignRegistry;
+import nomowanderer.signs.NoSolicitingSignVariant;
 import nomowanderer.world.EntitySpawnHandler;
 import nomowanderer.world.SpawnHandlerResult;
 import top.theillusivec4.curios.api.CuriosApi;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Mod(NoMoWandererConstants.MODID)
@@ -42,9 +62,74 @@ public class NoMoWandererNeoForgeMod {
             ClientSetup.init(modEventBus);
         }
 
+        modEventBus.addListener(EventPriority.LOWEST, this::registerDynamicSigns);
+        modEventBus.addListener(this::addSignBlocksToBlockEntity);
+        modEventBus.addListener(this::addDynamicPack);
         modEventBus.addListener(this::registerTabs);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener(this::handleSpawns);
+    }
+
+    private void registerDynamicSigns(RegisterEvent event) {
+        if (event.getRegistryKey().equals(Registries.BLOCK)) {
+            List<Map.Entry<ResourceKey<Block>, Block>> snapshot = List.copyOf(BuiltInRegistries.BLOCK.entrySet());
+            for (Map.Entry<ResourceKey<Block>, Block> entry : snapshot) {
+                Identifier sourceId = entry.getKey().identifier();
+                Block block = entry.getValue();
+                if (!NoSolicitingSignRegistry.isEligibleSourceSign(sourceId, block)) {
+                    continue;
+                }
+                StandingSignBlock sourceSign = (StandingSignBlock) block;
+                WoodType woodType = sourceSign.type();
+                NoSolicitingSignRegistry.SignIds ids = NoSolicitingSignRegistry.idsFor(woodType, sourceId);
+
+                NoSolicitingSignStand stand = NoSolicitingSignRegistry.createStandingBlock(woodType, ids.standingId(), sourceSign);
+                NoSolicitingSignWall wall = NoSolicitingSignRegistry.createWallBlock(woodType, ids.wallId(), stand, sourceSign);
+
+                event.register(Registries.BLOCK, ids.standingId(), () -> stand);
+                event.register(Registries.BLOCK, ids.wallId(), () -> wall);
+
+                NoSolicitingSignRegistry.registerVariant(
+                        woodType,
+                        ids,
+                        sourceId,
+                        sourceSign,
+                        () -> stand,
+                        () -> wall,
+                        () -> (NoSolicitingSignItem) BuiltInRegistries.ITEM.getValue(ids.itemId())
+                );
+            }
+        } else if (event.getRegistryKey().equals(Registries.ITEM)) {
+            for (NoSolicitingSignVariant variant : NoSolicitingSignRegistry.getAll()) {
+                if (variant.woodType() == WoodType.OAK) {
+                    continue;
+                }
+                event.register(Registries.ITEM, variant.itemId(), () ->
+                        NoSolicitingSignRegistry.createSignItem(
+                                variant.itemId(),
+                                variant.standingBlock().get(),
+                                variant.wallBlock().get()
+                        ));
+            }
+        }
+    }
+
+    private void addSignBlocksToBlockEntity(BlockEntityTypeAddBlocksEvent event) {
+        List<Block> extraSignBlocks = new ArrayList<>();
+        for (NoSolicitingSignVariant variant : NoSolicitingSignRegistry.getAll()) {
+            if (variant.woodType() == WoodType.OAK) {
+                continue;
+            }
+            extraSignBlocks.add(variant.standingBlock().get());
+            extraSignBlocks.add(variant.wallBlock().get());
+        }
+        if (!extraSignBlocks.isEmpty()) {
+            event.modify(CommonRegistry.NO_SOLICITING_SIGN_BE.get(), extraSignBlocks.toArray(Block[]::new));
+        }
+    }
+
+    private void addDynamicPack(AddPackFindersEvent event) {
+        event.addRepositorySource(new DynamicSignPackRepositorySource(event.getPackType()));
     }
 
     public void handleSpawns(EntityJoinLevelEvent event) {
@@ -75,7 +160,9 @@ public class NoMoWandererNeoForgeMod {
 
     public void registerTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            event.accept(CommonRegistry.NO_SOLICITING_SIGN_ITEM.get());
+            for (NoSolicitingSignVariant variant : NoSolicitingSignRegistry.getAll()) {
+                event.accept(variant.item().get());
+            }
             event.accept(CommonRegistry.TRADER_RUG_ITEM.get());
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(CommonRegistry.NO_SOLICITING_TALISMAN.get().getDefaultInstance());

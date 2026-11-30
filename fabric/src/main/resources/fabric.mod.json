@@ -13,6 +13,9 @@
   },
   "license": "${mod_license}",
   "environment": "*",
+  "mixins": [
+    "nomowanderer.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "nomowanderer.NoMoWandererFabricMod",

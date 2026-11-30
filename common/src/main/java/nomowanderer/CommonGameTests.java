@@ -1,17 +1,29 @@
 package nomowanderer;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.equine.TraderLlama;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.WoodType;
 import nomowanderer.items.AntiSolicitorTalismanItem;
+import nomowanderer.signs.NoSolicitingSignRegistry;
+import nomowanderer.signs.NoSolicitingSignVariant;
+import nomowanderer.tileentity.NoSolicitingSignBlockEntity;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 public class CommonGameTests {
 
@@ -28,6 +40,71 @@ public class CommonGameTests {
     public static void spawnTraderOutOfRange(GameTestHelper helper) {
         trySpawnTrader(helper, SIGN_RELATIVE_OUT);
         helper.succeedWhenEntityPresent(EntityTypes.WANDERING_TRADER, SIGN_RELATIVE_OUT);
+    }
+
+    public static void multiWoodSignsRegistered(GameTestHelper helper) {
+        var beType = CommonRegistry.NO_SOLICITING_SIGN_BE.get();
+        var recipes = helper.getLevel().recipeAccess();
+        long woodCount = WoodType.values().count();
+        helper.assertTrue(
+                NoSolicitingSignRegistry.getAll().size() >= woodCount,
+                "Expected at least " + woodCount + " sign variants, got " + NoSolicitingSignRegistry.getAll().size()
+        );
+
+        WoodType.values().forEach(woodType -> {
+            NoSolicitingSignVariant variant = NoSolicitingSignRegistry.get(woodType)
+                    .orElseThrow(() -> new GameTestAssertException(net.minecraft.network.chat.Component.literal(
+                            "Missing NoSolicitingSignVariant for woodType: " + woodType.name()), 0));
+
+            helper.assertTrue(BuiltInRegistries.BLOCK.containsKey(variant.standingId()),
+                    "Standing sign block not registered: " + variant.standingId());
+            helper.assertTrue(BuiltInRegistries.BLOCK.containsKey(variant.wallId()),
+                    "Wall sign block not registered: " + variant.wallId());
+            helper.assertTrue(BuiltInRegistries.ITEM.containsKey(variant.itemId()),
+                    "Sign item not registered: " + variant.itemId());
+            helper.assertTrue(beType.isValid(variant.standingBlock().get().defaultBlockState()),
+                    "Standing sign block not valid for NO_SOLICITING_SIGN_BE: " + variant.standingId());
+            helper.assertTrue(beType.isValid(variant.wallBlock().get().defaultBlockState()),
+                    "Wall sign block not valid for NO_SOLICITING_SIGN_BE: " + variant.wallId());
+
+            if (variant.resolveSourceSignItemId().isPresent()) {
+                var recipeKey = ResourceKey.create(Registries.RECIPE, variant.itemId());
+                helper.assertTrue(recipes.byKey(recipeKey).isPresent(),
+                        "Dynamic recipe missing: " + variant.itemId());
+            }
+
+            ServerLevel level = helper.getLevel();
+            BlockPos testPos = helper.absolutePos(SIGN_RELATIVE_IN);
+            List<ItemStack> standDrops = Block.getDrops(variant.standingBlock().get().defaultBlockState(), level, testPos, null);
+            helper.assertTrue(standDrops.size() == 1 && standDrops.getFirst().is(variant.item().get()),
+                    "Standing sign loot table did not drop expected item for: " + variant.standingId());
+
+            List<ItemStack> wallDrops = Block.getDrops(variant.wallBlock().get().defaultBlockState(), level, testPos, null);
+            helper.assertTrue(wallDrops.size() == 1 && wallDrops.getFirst().is(variant.item().get()),
+                    "Wall sign loot table did not drop expected item for: " + variant.wallId());
+        });
+        helper.succeed();
+    }
+
+    public static void nonOakSignBlocksTrader(GameTestHelper helper) {
+        NoSolicitingSignVariant spruce = NoSolicitingSignRegistry.get(WoodType.SPRUCE).orElseThrow();
+        NoSolicitingSignVariant bamboo = NoSolicitingSignRegistry.get(WoodType.BAMBOO).orElseThrow();
+
+        // 1. Place standing spruce sign and verify BE + spawn cancellation
+        helper.setBlock(SIGN_RELATIVE_IN, spruce.standingBlock().get());
+        BlockEntity standBe = helper.getBlockEntity(SIGN_RELATIVE_IN, NoSolicitingSignBlockEntity.class);
+        helper.assertTrue(standBe != null, "Expected NoSolicitingSignBlockEntity for standing spruce sign");
+        trySpawnTrader(helper, SIGN_RELATIVE_IN);
+        helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
+
+        // 2. Replace with wall bamboo sign and verify BE + spawn cancellation
+        helper.setBlock(SIGN_RELATIVE_IN, bamboo.wallBlock().get());
+        BlockEntity wallBe = helper.getBlockEntity(SIGN_RELATIVE_IN, NoSolicitingSignBlockEntity.class);
+        helper.assertTrue(wallBe != null, "Expected NoSolicitingSignBlockEntity for wall bamboo sign");
+        trySpawnTrader(helper, SIGN_RELATIVE_IN);
+        helper.assertEntityNotPresent(EntityTypes.WANDERING_TRADER);
+
+        helper.succeed();
     }
 
     public static void spawnTraderTalismanIn(GameTestHelper helper) {

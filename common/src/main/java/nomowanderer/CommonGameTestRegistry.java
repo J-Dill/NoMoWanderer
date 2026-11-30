@@ -24,6 +24,14 @@ public class CommonGameTestRegistry {
             "sign_spawn_trader_out_of_range", () -> CommonGameTests::spawnTraderOutOfRange
     );
 
+    public static final RegistryObject<Consumer<GameTestHelper>> SIGN_MULTI_WOOD_REGISTERED = TEST_FUNCTIONS.register(
+            "sign_multi_wood_registered", () -> CommonGameTests::multiWoodSignsRegistered
+    );
+
+    public static final RegistryObject<Consumer<GameTestHelper>> SIGN_NON_OAK_BLOCKS_TRADER = TEST_FUNCTIONS.register(
+            "sign_non_oak_blocks_trader", () -> CommonGameTests::nonOakSignBlocksTrader
+    );
+
     public static final RegistryObject<Consumer<GameTestHelper>> TALISMAN_SPAWN_TRADER_TALISMAN_IN = TEST_FUNCTIONS.register(
             "talisman_spawn_trader_talisman_in", () -> CommonGameTests::spawnTraderTalismanIn
     );
