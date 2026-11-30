@@ -13,6 +13,7 @@ import net.minecraft.server.packs.metadata.MetadataSectionType;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
 import net.minecraft.server.packs.resources.IoSupplier;
 import nomowanderer.NoMoWandererConstants;
+import nomowanderer.signs.NoSolicitingHangingSignVariant;
 import nomowanderer.signs.NoSolicitingSignRegistry;
 import nomowanderer.signs.NoSolicitingSignVariant;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +37,10 @@ public class DynamicSignPackResources implements PackResources {
     private static final Gson GSON = new Gson();
     private static final Identifier ITEM_OVERLAY_TEXTURE = Identifier.fromNamespaceAndPath(
             NoMoWandererConstants.MODID, "item/no_soliciting_sign_overlay");
+    private static final Identifier HANGING_ITEM_OVERLAY_TEXTURE = Identifier.fromNamespaceAndPath(
+            NoMoWandererConstants.MODID, "item/no_soliciting_hanging_sign_overlay");
     private static final Identifier FALLBACK_SIGN_ITEM_ID = Identifier.withDefaultNamespace("oak_sign");
+    private static final Identifier FALLBACK_HANGING_SIGN_ITEM_ID = Identifier.withDefaultNamespace("oak_hanging_sign");
 
     private static final Set<String> CLIENT_NAMESPACES = Set.of(NoMoWandererConstants.MODID);
     private static final Set<String> SERVER_NAMESPACES = Set.of(NoMoWandererConstants.MODID, "minecraft");
@@ -154,11 +158,43 @@ public class DynamicSignPackResources implements PackResources {
             Identifier sourceItemId = variant.resolveSourceSignItemId().orElse(FALLBACK_SIGN_ITEM_ID);
             putJson(map,
                     Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "models/item/" + itemPath + ".json"),
-                    buildItemModel(sourceItemId));
+                    buildItemModel(sourceItemId, ITEM_OVERLAY_TEXTURE));
 
             // 5. Fallback en_us lang entries
             String displayName = variant.displayName();
             lang.addProperty("block." + NoMoWandererConstants.MODID + "." + standPath, displayName);
+            lang.addProperty("item." + NoMoWandererConstants.MODID + "." + itemPath, displayName);
+        }
+
+        for (NoSolicitingHangingSignVariant variant : NoSolicitingSignRegistry.getAllHanging()) {
+            String ceilingPath = variant.ceilingId().getPath();
+            String wallPath = variant.wallId().getPath();
+            String itemPath = variant.itemId().getPath();
+
+            // 1. Ceiling hanging sign blockstate -> references source ceiling sign's _rot_0..3 & _attached_rot_0..3 models
+            putJson(map,
+                    Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "blockstates/" + ceilingPath + ".json"),
+                    buildCeilingHangingBlockstate(variant.sourceCeilingSignId()));
+
+            // 2. Wall hanging sign blockstate -> references source wall hanging sign's block model
+            putJson(map,
+                    Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "blockstates/" + wallPath + ".json"),
+                    buildWallBlockstate(variant.resolveSourceWallHangingSignId()));
+
+            // 3. Item model definition
+            putJson(map,
+                    Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "items/" + itemPath + ".json"),
+                    buildItemDefinition(itemPath));
+
+            // 4. Layered item model (source hanging sign texture + hanging no-soliciting overlay)
+            Identifier sourceItemId = variant.resolveSourceSignItemId().orElse(FALLBACK_HANGING_SIGN_ITEM_ID);
+            putJson(map,
+                    Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "models/item/" + itemPath + ".json"),
+                    buildItemModel(sourceItemId, HANGING_ITEM_OVERLAY_TEXTURE));
+
+            // 5. Fallback en_us lang entries
+            String displayName = variant.displayName();
+            lang.addProperty("block." + NoMoWandererConstants.MODID + "." + ceilingPath, displayName);
             lang.addProperty("item." + NoMoWandererConstants.MODID + "." + itemPath, displayName);
         }
 
@@ -176,6 +212,10 @@ public class DynamicSignPackResources implements PackResources {
         JsonArray axeMineableValues = new JsonArray();
         JsonArray signBlockTagValues = new JsonArray();
         JsonArray signItemTagValues = new JsonArray();
+        JsonArray ceilingHangingTagValues = new JsonArray();
+        JsonArray wallHangingTagValues = new JsonArray();
+        JsonArray hangingBlockTagValues = new JsonArray();
+        JsonArray hangingItemTagValues = new JsonArray();
 
         for (NoSolicitingSignVariant variant : variants) {
             String standPath = variant.standingId().getPath();
@@ -191,7 +231,7 @@ public class DynamicSignPackResources implements PackResources {
             sourceItemId.ifPresent(srcItem -> putJson(
                     map,
                     Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "recipe/" + itemPath + ".json"),
-                    buildUpgradeRecipe(srcItem, variant.itemId())
+                    buildUpgradeRecipe(srcItem, variant.itemId(), "no_soliciting_sign")
             ));
 
             // 3. Tags
@@ -206,17 +246,84 @@ public class DynamicSignPackResources implements PackResources {
             signItemTagValues.add(itemIdStr);
         }
 
+        for (NoSolicitingHangingSignVariant variant : NoSolicitingSignRegistry.getAllHanging()) {
+            String ceilingPath = variant.ceilingId().getPath();
+            String itemPath = variant.itemId().getPath();
+
+            // 1. Ceiling hanging sign block loot table (wall hanging signs share this via overrideLootTable)
+            putJson(map,
+                    Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "loot_table/blocks/" + ceilingPath + ".json"),
+                    buildLootTable(variant.itemId()));
+
+            // 2. Shapeless 1:1 upgrade recipe: source hanging sign + green dye + red dye -> No Soliciting Hanging Sign
+            Optional<Identifier> sourceItemId = variant.resolveSourceSignItemId();
+            sourceItemId.ifPresent(srcItem -> putJson(
+                    map,
+                    Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "recipe/" + itemPath + ".json"),
+                    buildUpgradeRecipe(srcItem, variant.itemId(), "no_soliciting_hanging_sign")
+            ));
+
+            // 3. Tags
+            String ceilingIdStr = variant.ceilingId().toString();
+            String wallIdStr = variant.wallId().toString();
+            String itemIdStr = variant.itemId().toString();
+
+            axeMineableValues.add(ceilingIdStr);
+            axeMineableValues.add(wallIdStr);
+            ceilingHangingTagValues.add(ceilingIdStr);
+            wallHangingTagValues.add(wallIdStr);
+            signBlockTagValues.add(ceilingIdStr);
+            signBlockTagValues.add(wallIdStr);
+            signItemTagValues.add(itemIdStr);
+            hangingBlockTagValues.add(ceilingIdStr);
+            hangingBlockTagValues.add(wallIdStr);
+            hangingItemTagValues.add(itemIdStr);
+        }
+
         putJson(map,
                 Identifier.withDefaultNamespace("tags/block/mineable/axe.json"),
                 buildTag(axeMineableValues));
+        putJson(map,
+                Identifier.withDefaultNamespace("tags/block/ceiling_hanging_signs.json"),
+                buildTag(ceilingHangingTagValues));
+        putJson(map,
+                Identifier.withDefaultNamespace("tags/block/wall_hanging_signs.json"),
+                buildTag(wallHangingTagValues));
         putJson(map,
                 Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "tags/block/no_soliciting_signs.json"),
                 buildTag(signBlockTagValues));
         putJson(map,
                 Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "tags/item/no_soliciting_signs.json"),
                 buildTag(signItemTagValues));
+        putJson(map,
+                Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "tags/block/no_soliciting_hanging_signs.json"),
+                buildTag(hangingBlockTagValues));
+        putJson(map,
+                Identifier.fromNamespaceAndPath(NoMoWandererConstants.MODID, "tags/item/no_soliciting_hanging_signs.json"),
+                buildTag(hangingItemTagValues));
 
         return map;
+    }
+
+    private static JsonObject buildCeilingHangingBlockstate(Identifier sourceCeilingSignId) {
+        JsonObject variants = new JsonObject();
+        String baseModel = sourceCeilingSignId.getNamespace() + ":block/" + sourceCeilingSignId.getPath();
+        for (boolean attached : new boolean[]{false, true}) {
+            String modelPrefix = attached ? baseModel + "_attached_rot_" : baseModel + "_rot_";
+            for (int rotation = 0; rotation < 16; rotation++) {
+                int subRot = rotation % 4;
+                int yRot = (rotation / 4) * 90;
+                JsonObject entry = new JsonObject();
+                entry.addProperty("model", modelPrefix + subRot);
+                if (yRot != 0) {
+                    entry.addProperty("y", yRot);
+                }
+                variants.add("attached=" + attached + ",rotation=" + rotation, entry);
+            }
+        }
+        JsonObject root = new JsonObject();
+        root.add("variants", variants);
+        return root;
     }
 
     private static JsonObject buildStandingBlockstate(Identifier sourceStandingSignId) {
@@ -274,10 +381,10 @@ public class DynamicSignPackResources implements PackResources {
         return root;
     }
 
-    private static JsonObject buildItemModel(Identifier sourceItemId) {
+    private static JsonObject buildItemModel(Identifier sourceItemId, Identifier overlayTexture) {
         JsonObject textures = new JsonObject();
         textures.addProperty("layer0", sourceItemId.getNamespace() + ":item/" + sourceItemId.getPath());
-        textures.addProperty("layer1", ITEM_OVERLAY_TEXTURE.toString());
+        textures.addProperty("layer1", overlayTexture.toString());
 
         JsonObject root = new JsonObject();
         root.addProperty("parent", "minecraft:item/generated");
@@ -314,7 +421,7 @@ public class DynamicSignPackResources implements PackResources {
         return root;
     }
 
-    private static JsonObject buildUpgradeRecipe(Identifier sourceSignItemId, Identifier resultItemId) {
+    private static JsonObject buildUpgradeRecipe(Identifier sourceSignItemId, Identifier resultItemId, String group) {
         JsonArray ingredients = new JsonArray();
         ingredients.add(sourceSignItemId.toString());
         ingredients.add("#c:dyes/green");
@@ -327,7 +434,7 @@ public class DynamicSignPackResources implements PackResources {
         JsonObject root = new JsonObject();
         root.addProperty("type", "minecraft:crafting_shapeless");
         root.addProperty("category", "misc");
-        root.addProperty("group", "no_soliciting_sign");
+        root.addProperty("group", group);
         root.add("ingredients", ingredients);
         root.add("result", result);
         return root;

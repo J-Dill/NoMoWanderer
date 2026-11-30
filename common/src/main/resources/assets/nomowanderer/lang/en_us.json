@@ -3,5 +3,7 @@
   "item.nomowanderer.trader_rug": "Trader Rug",
   "item.nomowanderer.no_mo_wanderer_totem": "Anti-Solicitor Talisman",
   "tag.block.nomowanderer.no_soliciting_signs": "No Soliciting Signs",
-  "tag.item.nomowanderer.no_soliciting_signs": "No Soliciting Signs"
+  "tag.item.nomowanderer.no_soliciting_signs": "No Soliciting Signs",
+  "tag.block.nomowanderer.no_soliciting_hanging_signs": "No Soliciting Hanging Signs",
+  "tag.item.nomowanderer.no_soliciting_hanging_signs": "No Soliciting Hanging Signs"
 }
