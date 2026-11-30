@@ -61,7 +61,10 @@ public class NeoForgeGameTests extends CommonGameTests {
         // Add the talisman curio to the fake player's inventory
         AntiSolicitorTalismanItem item = (AntiSolicitorTalismanItem) CommonRegistry.NO_SOLICITING_TALISMAN.get();
         Optional<ICuriosItemHandler> inventory = CuriosApi.getCuriosInventory(fakePlayer);
-        inventory.ifPresent((inv) -> inv.setEquippedCurio("necklace", 0, item.getDefaultInstance(enabled)));
+        inventory.ifPresent((inv) -> {
+            inv.loadDatapacks();
+            inv.setEquippedCurio("necklace", 0, item.getDefaultInstance(enabled));
+        });
 
         return fakePlayer;
     }
