@@ -109,6 +109,9 @@ jobs:
         id: build
         run: ./gradlew build
 
+      - name: "🧪 Run GameTests"
+        run: ./gradlew gameTests --continue
+
       - name: "📦 Upload NeoForge JAR"
         uses: actions/upload-artifact@v4
         with:
