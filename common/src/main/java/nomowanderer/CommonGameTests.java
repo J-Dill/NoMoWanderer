@@ -177,7 +177,8 @@ public class CommonGameTests {
         BlockPos absolutePos = helper.absolutePos(pos);
         ChunkPos chunkPos = helper.getLevel().getChunk(absolutePos).getPos();
         int offset = in ? 15 : 20;
-        return helper.relativePos(
+        return getRelativePos(
+                helper,
                 new BlockPos(
                         chunkPos.getMaxBlockX(),
                         absolutePos.getY(),
@@ -203,8 +204,17 @@ public class CommonGameTests {
         traderllama.removeFreeWill();
     }
 
+    /**
+     * Bypasses {@link GameTestHelper#relativePos(BlockPos)} because vanilla rotates by {@code CLOCKWISE_180}
+     * (inverting X/Z for {@code Rotation.NONE}), whereas NeoForge 26.3 patches it to use {@code getInverse()}.
+     * Subtracting {@code helper.absolutePos(BlockPos.ZERO)} works consistently across both Fabric and NeoForge.
+     */
+    public static @NotNull BlockPos getRelativePos(GameTestHelper helper, BlockPos absolutePos) {
+        return absolutePos.subtract(helper.absolutePos(BlockPos.ZERO));
+    }
+
     public static @NotNull BlockPos getRelativePos(GameTestHelper helper, Player player) {
-        return helper.relativePos(player.blockPosition());
+        return getRelativePos(helper, player.blockPosition());
     }
 
 }
